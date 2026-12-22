@@ -12,8 +12,23 @@ struct TripDetailView: View {
     @State private var renameText = ""
     @State private var showingDeleteConfirm = false
     @State private var showingClearConfirm = false
+    @State private var factsRoute: FactsRoute?
 
     private var trip: Trip? { store.trip(id: tripID) }
+
+    /// One sheet, two things it can show. Two `.sheet` modifiers on the same
+    /// view are unreliable on iOS 16, so the route picks what is presented.
+    enum FactsRoute: Identifiable {
+        case plate(PlateCatalog.Plate, newlySpotted: Bool)
+        case index
+
+        var id: String {
+            switch self {
+            case .plate(let plate, let newlySpotted): return "\(plate.code)-\(newlySpotted)"
+            case .index: return "index"
+            }
+        }
+    }
 
     var body: some View {
         Group {
@@ -38,6 +53,11 @@ struct TripDetailView: View {
                         showingClearConfirm = true
                     } label: {
                         Label("Clear all plates", systemImage: "arrow.counterclockwise")
+                    }
+                    Button {
+                        factsRoute = .index
+                    } label: {
+                        Label("State facts", systemImage: "book")
                     }
                     Divider()
                     Button(role: .destructive) {
@@ -80,6 +100,14 @@ struct TripDetailView: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("Keeps the trip, empties the grid. There is no undo.")
+        }
+        .sheet(item: $factsRoute) { route in
+            switch route {
+            case .plate(let plate, let newlySpotted):
+                StateFactsSheet(plate: plate, isNewlySpotted: newlySpotted)
+            case .index:
+                StateFactsIndexView()
+            }
         }
     }
 
@@ -168,6 +196,13 @@ struct TripDetailView: View {
                 PlateTile(plate: plate, isSpotted: trip.hasSpotted(plate.code)) {
                     toggle(plate)
                 }
+                .contextMenu {
+                    Button {
+                        factsRoute = .plate(plate, newlySpotted: false)
+                    } label: {
+                        Label("State facts", systemImage: "book")
+                    }
+                }
             }
         }
         .padding(.horizontal)
@@ -215,6 +250,9 @@ struct TripDetailView: View {
         } else {
             Haptics.tap()
         }
+
+        // Spotting a plate is the reward moment: show what you just found.
+        factsRoute = .plate(plate, newlySpotted: true)
     }
 
     // MARK: - Derived
