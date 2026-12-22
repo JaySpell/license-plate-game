@@ -43,6 +43,6 @@ struct PlateTile: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(plate.name), \(plate.code)")
         .accessibilityValue(isSpotted ? "Spotted" : "Not spotted")
-        .accessibilityHint("Double-tap to toggle")
+        .accessibilityHint("Double-tap to toggle. Long-press for state facts.")
     }
 }

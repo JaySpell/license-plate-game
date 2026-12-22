@@ -187,6 +187,63 @@ for code in PlateCatalog.plates.map(\.code) {
 checkEqual(stats.completedTripCount, 1, "completed trip counted")
 checkEqual(stats.allTimeCount, 51, "all-time reaches 51")
 
+// MARK: - State facts
+
+section("State facts")
+checkEqual(StateFactsCatalog.count, 51, "one fact sheet per plate")
+checkEqual(StateFactsCatalog.all.map(\.code).sorted(),
+           PlateCatalog.plates.map(\.code).sorted(),
+           "fact codes match the plate catalog exactly")
+checkEqual(Set(StateFactsCatalog.all.map(\.nickname)).count, 51, "nicknames are distinct")
+checkEqual(StateFactsCatalog.all.reduce(0) { $0 + $1.presidents.count }, 45,
+           "45 presidencies accounted for by birth state")
+
+for facts in StateFactsCatalog.all {
+    check(!facts.nickname.isEmpty, "\(facts.code) has a nickname")
+    check(!facts.motto.isEmpty, "\(facts.code) has a motto")
+    check(!facts.bird.isEmpty, "\(facts.code) has a state bird")
+    check(!facts.capital.isEmpty, "\(facts.code) has a capital")
+    check(!facts.summary.isEmpty && facts.summary.count <= 130, "\(facts.code) summary is a sentence")
+    check(facts.factoids.count >= 2, "\(facts.code) has at least two factoids")
+    check(facts.factoids.allSatisfy { $0.count >= 20 && $0.count <= 220 },
+          "\(facts.code) factoids are readable lengths")
+    check(facts.motto.count <= 80, "\(facts.code) motto fits on screen")
+    check(facts.mottoTranslation.count <= 120, "\(facts.code) motto gloss is short")
+    if facts.isDistrict {
+        checkEqual(facts.admitted, 1790, "\(facts.code) district founding year")
+    } else {
+        check((1787...1959).contains(facts.admitted), "\(facts.code) statehood year is plausible")
+    }
+}
+
+// Presidents are counted by birth state; these are the figures that would
+// look wrong to a reader first, so pin them.
+checkEqual(StateFactsCatalog.facts(for: "VA")?.presidents.count, 8, "Virginia: 8 presidents born")
+checkEqual(StateFactsCatalog.facts(for: "OH")?.presidents.count, 7, "Ohio: 7 presidents born")
+checkEqual(StateFactsCatalog.facts(for: "NY")?.presidents.count, 5, "New York: 5 presidents born")
+checkEqual(StateFactsCatalog.facts(for: "MA")?.presidents.count, 4, "Massachusetts: 4 presidents born")
+check(StateFactsCatalog.facts(for: "DE")?.presidents.isEmpty == true, "Delaware: none born")
+check(StateFactsCatalog.facts(for: "DC")?.presidents.isEmpty == true, "DC: none born")
+check(StateFactsCatalog.facts(for: "VA")?.presidents.contains("George Washington") == true,
+      "Virginia lists Washington")
+
+// Lookup is case-insensitive and tolerant of junk.
+checkEqual(StateFactsCatalog.facts(for: "tx")?.code, "TX", "lookup is case-insensitive")
+checkEqual(StateFactsCatalog.facts(for: "Ca")?.capital, "Sacramento", "lookup resolves the right state")
+check(StateFactsCatalog.facts(for: "ZZ") == nil, "unknown code has no fact sheet")
+check(StateFactsCatalog.facts(for: "") == nil, "empty code has no fact sheet")
+
+// Display helpers.
+checkEqual(StateFactsCatalog.facts(for: "TX")?.admissionText, "State since 1845", "statehood text")
+checkEqual(StateFactsCatalog.facts(for: "DC")?.admissionText, "Federal district since 1790", "district text")
+checkEqual(StateFactsCatalog.facts(for: "VT")?.presidentText,
+           "Presidents born here: Chester A. Arthur, Calvin Coolidge.",
+           "plural president text lists names")
+checkEqual(StateFactsCatalog.facts(for: "MO")?.presidentText, "Harry S. Truman was born here.",
+           "singular president text")
+checkEqual(StateFactsCatalog.facts(for: "DE")?.presidentText, "No U.S. president was born here.",
+           "empty president text")
+
 // MARK: - Persistence
 
 section("Persistence")
