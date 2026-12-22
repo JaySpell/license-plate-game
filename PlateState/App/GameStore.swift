@@ -41,6 +41,7 @@ final class GameStore: ObservableObject {
 
     var trips: [Trip] { library.trips }
     var allTimeCount: Int { library.allTimeCount }
+    var allTimePoints: Int { library.allTimePoints }
     var bestTrip: Trip? { library.bestTrip }
     var isFull: Bool { library.isFull }
     var remainingSlots: Int { library.remainingSlots }
