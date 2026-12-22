@@ -1,0 +1,286 @@
+// Linux verification harness for the model layer.
+//
+// Not part of the iOS target: it lives outside PlateTrip/ so the Xcode
+// file-system-synchronized group never picks it up.
+//
+//   ./verify.sh            # compiles the model + this harness with swiftc and runs it
+
+import Foundation
+
+// MARK: - Tiny test harness
+
+var failures: [String] = []
+var checks = 0
+
+func check(_ condition: Bool, _ label: String) {
+    checks += 1
+    if !condition {
+        failures.append(label)
+        print("FAIL  \(label)")
+    }
+}
+
+func checkEqual<T: Equatable>(_ actual: T, _ expected: T, _ label: String) {
+    checks += 1
+    if actual != expected {
+        failures.append(label)
+        print("FAIL  \(label)\n        expected: \(expected)\n        actual:   \(actual)")
+    }
+}
+
+func section(_ title: String) {
+    print("\n== \(title)")
+}
+
+// Deterministic dates so ordering tests never flake.
+let day: TimeInterval = 86_400
+let base = Date(timeIntervalSince1970: 1_767_225_600) // 2026-01-01T00:00:00Z
+func date(_ offsetDays: Int) -> Date { base.addingTimeInterval(Double(offsetDays) * day) }
+
+let scratch = URL(fileURLWithPath: NSTemporaryDirectory())
+    .appendingPathComponent("platetrip-verify-\(UUID().uuidString)", isDirectory: true)
+
+// MARK: - Catalog
+
+section("Catalog")
+checkEqual(PlateCatalog.plates.count, 51, "catalog holds 50 states + DC")
+checkEqual(PlateCatalog.totalCount, 51, "totalCount matches catalog")
+checkEqual(Set(PlateCatalog.plates.map(\.code)).count, 51, "no duplicate plate codes")
+checkEqual(Set(PlateCatalog.plates.map(\.name)).count, 51, "no duplicate plate names")
+check(PlateCatalog.plates.allSatisfy { $0.code.count == 2 && $0.code == $0.code.uppercased() },
+      "every code is two upper-case letters")
+for required in ["AK", "HI", "DC", "TX", "CA", "NY", "FL"] {
+    check(PlateCatalog.isKnown(required), "catalog contains \(required)")
+}
+check(!PlateCatalog.isKnown("ZZ"), "unknown code is rejected")
+check(!PlateCatalog.isKnown(""), "empty code is rejected")
+checkEqual(PlateCatalog.plates(in: .district).map(\.code), ["DC"], "DC region has one plate")
+checkEqual(PlateCatalog.plates.map { $0.region }.filter { $0 != .district }.count, 50,
+           "50 state plates outside DC")
+
+// Sanity: region totals match the US Census groupings.
+let northeast = PlateCatalog.plates(in: .northeast).count
+let midwest = PlateCatalog.plates(in: .midwest).count
+let south = PlateCatalog.plates(in: .south).count
+let west = PlateCatalog.plates(in: .west).count
+checkEqual(northeast, 9, "9 northeast states")
+checkEqual(midwest, 12, "12 midwest states")
+checkEqual(south, 16, "16 south states")
+checkEqual(west, 13, "13 west states")
+checkEqual(northeast + midwest + south + west + 1, 51, "regions + DC cover the catalog")
+
+checkEqual(PlateCatalog.sanitized(["tx", "ZZ", "CA", "tx"]), ["TX", "CA"], "sanitize drops unknown + upper-cases")
+
+// MARK: - Trip
+
+section("Trip")
+var trip = Trip(name: "Test", startedOn: date(0), plates: ["TX", "ZZ", "ca"])
+checkEqual(trip.plates, ["TX", "CA"], "init filters unknown codes and normalises case")
+checkEqual(trip.spottedCount, 2, "spottedCount counts plates")
+check(trip.hasSpotted("tx"), "hasSpotted is case-insensitive")
+check(!trip.isComplete, "2 of 51 is not complete")
+checkEqual(trip.percentText, "4%", "percent text rounds")
+
+trip.plates = Set(PlateCatalog.plates.map(\.code))
+check(trip.isComplete, "full set is complete")
+checkEqual(trip.completion, 1.0, "full set is 100%")
+
+// MARK: - Library basics
+
+section("Library basics")
+var library = TripLibrary()
+checkEqual(library.count, 0, "starts empty")
+checkEqual(library.remainingSlots, 10, "ten slots free")
+check(!library.isFull, "not full while empty")
+
+let added = library.addTrip(name: "  Road Trip  ", startedOn: date(1))
+checkEqual(added.trip.name, "Road Trip", "name is trimmed")
+check(added.evicted == nil, "no eviction on first trip")
+checkEqual(library.count, 1, "one trip stored")
+checkEqual(library.trips.first?.name, "Road Trip", "newest first")
+
+let backdated = library.addTrip(name: "Older", startedOn: date(-5))
+checkEqual(library.count, 2, "old trip added")
+checkEqual(library.trips.map(\.name), ["Road Trip", "Older"], "sorted newest-first by start date")
+checkEqual(library.trips.last?.id, backdated.trip.id, "older trip sorts to the bottom")
+
+library.addTrip(name: "   ", startedOn: date(2))
+checkEqual(library.trips.first?.name, "Jan 3 trip", "blank name falls back to a dated name")
+
+// Toggling
+let target = library.trips.first!.id
+checkEqual(library.toggle(code: "tx", in: target), true, "toggle spots a plate")
+checkEqual(library.trip(id: target)?.plates, ["TX"], "plate recorded upper-cased")
+checkEqual(library.toggle(code: "TX", in: target), false, "toggle again un-spots it")
+checkEqual(library.trip(id: target)?.plates, [], "plate removed on second toggle")
+check(library.toggle(code: "ZZ", in: target) == nil, "unknown code does not toggle")
+check(library.toggle(code: "TX", in: UUID()) == nil, "unknown trip does not toggle")
+
+library.setPlate(code: "CA", seen: true, in: target)
+library.setPlate(code: "CA", seen: true, in: target)
+checkEqual(library.trip(id: target)?.plates, ["CA"], "setPlate is idempotent")
+library.setPlate(code: "CA", seen: false, in: target)
+checkEqual(library.trip(id: target)?.plates, [], "setPlate false removes")
+
+// Rename
+library.renameTrip(id: target, to: "  Pacific Coast  ")
+checkEqual(library.trip(id: target)?.name, "Pacific Coast", "rename trims whitespace")
+library.renameTrip(id: target, to: "   ")
+checkEqual(library.trip(id: target)?.name, "Pacific Coast", "blank rename is ignored")
+library.renameTrip(id: UUID(), to: "Ghost")
+checkEqual(library.trips.count, 3, "renaming an unknown trip is a no-op")
+
+// MARK: - Ten-trip cap
+
+section("Ten-trip cap")
+var capLibrary = TripLibrary()
+for i in 0..<10 {
+    let result = capLibrary.addTrip(name: "Trip \(i)", startedOn: date(i))
+    check(result.evicted == nil, "trip \(i) fits without eviction")
+}
+checkEqual(capLibrary.count, 10, "ten trips stored")
+check(capLibrary.isFull, "library reports full")
+checkEqual(capLibrary.remainingSlots, 0, "no slots left")
+
+let idsBefore = Set(capLibrary.trips.map(\.id))
+let eleventh = capLibrary.addTrip(name: "Trip 10", startedOn: date(10))
+checkEqual(capLibrary.count, 10, "still ten trips after the eleventh")
+check(eleventh.evicted != nil, "eleventh reports an eviction")
+checkEqual(eleventh.evicted?.name, "Trip 0", "oldest trip is the one evicted")
+check(!capLibrary.trips.contains { $0.id == eleventh.evicted?.id }, "evicted trip is gone")
+checkEqual(capLibrary.trips.first?.name, "Trip 10", "new trip is at the top")
+checkEqual(Set(capLibrary.trips.map(\.id)).count, 10, "ids stay unique")
+check(idsBefore.subtracting(Set(capLibrary.trips.map(\.id))).count == 1, "exactly one trip dropped")
+
+// Backdated trip: the new trip must survive, the oldest gets evicted instead.
+let backdatedResult = capLibrary.addTrip(name: "1998 Reunion", startedOn: date(-1_000))
+checkEqual(capLibrary.count, 10, "still ten after backdated add")
+checkEqual(backdatedResult.evicted?.name, "Trip 1", "backdated add evicts the oldest stored trip")
+check(capLibrary.trips.contains { $0.id == backdatedResult.trip.id }, "backdated trip is kept")
+checkEqual(capLibrary.trips.first?.name, "Trip 10", "ordering still newest-first")
+
+// Delete
+let doomed = capLibrary.trips[3].id
+capLibrary.deleteTrip(id: doomed)
+checkEqual(capLibrary.count, 9, "delete removes the trip")
+check(!capLibrary.trips.contains { $0.id == doomed }, "deleted trip is gone")
+capLibrary.deleteTrip(id: UUID())
+checkEqual(capLibrary.count, 9, "deleting an unknown id is a no-op")
+checkEqual(capLibrary.remainingSlots, 1, "slot freed up")
+
+// MARK: - Stats
+
+section("Stats")
+var stats = TripLibrary()
+let a = stats.addTrip(name: "A", startedOn: date(1)).trip
+let b = stats.addTrip(name: "B", startedOn: date(2)).trip
+stats.setPlate(code: "TX", seen: true, in: a.id)
+stats.setPlate(code: "CA", seen: true, in: a.id)
+stats.setPlate(code: "TX", seen: true, in: b.id)
+checkEqual(stats.allTimeCount, 2, "all-time count unions trips")
+checkEqual(stats.allTimePlates, ["TX", "CA"], "all-time plates are the union")
+checkEqual(stats.bestTrip?.name, "A", "best trip is the one with most plates")
+checkEqual(stats.completedTripCount, 0, "no completed trips yet")
+for code in PlateCatalog.plates.map(\.code) {
+    stats.setPlate(code: code, seen: true, in: b.id)
+}
+checkEqual(stats.completedTripCount, 1, "completed trip counted")
+checkEqual(stats.allTimeCount, 51, "all-time reaches 51")
+
+// MARK: - Persistence
+
+section("Persistence")
+try? FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
+let fileURL = scratch.appendingPathComponent("library.json")
+let storage = TripStorage(fileURL: fileURL)
+let storage2 = TripStorage(fileURL: fileURL)
+
+checkEqual(storage.load().count, 0, "missing file loads as an empty library")
+check(!storage.exists, "file does not exist before first save")
+
+var toSave = TripLibrary()
+let savedTrip = toSave.addTrip(name: "Blue Ridge", startedOn: date(3)).trip
+toSave.setPlate(code: "NC", seen: true, in: savedTrip.id)
+toSave.setPlate(code: "VA", seen: true, in: savedTrip.id)
+do {
+    try storage.save(toSave)
+} catch {
+    check(false, "save throws: \(error)")
+}
+check(storage.exists, "file exists after save")
+
+let reloaded = storage2.load()
+checkEqual(reloaded.count, 1, "reload restores the trip count")
+checkEqual(reloaded.trips.first?.name, "Blue Ridge", "reload restores the name")
+checkEqual(reloaded.trips.first?.plates, ["NC", "VA"], "reload restores the plates")
+checkEqual(reloaded.trips.first?.startedOn, date(3), "dates survive ISO-8601 round-trip")
+checkEqual(reloaded, toSave, "library round-trips exactly")
+
+let bytes = storage.byteCount
+check(bytes > 0 && bytes < 8_192, "state file stays tiny (\(bytes) bytes)")
+
+// Overwrite keeps a single file, not an append log.
+var bigger = toSave
+for i in 0..<9 { bigger.addTrip(name: "Extra \(i)", startedOn: date(10 + i)) }
+try? storage.save(bigger)
+checkEqual(storage2.load().count, 10, "overwrite replaces the file contents")
+checkEqual(try? FileManager.default.contentsOfDirectory(atPath: scratch.path).count, 1,
+           "exactly one file in the state directory (no stray temp files)")
+
+// Corrupt file: start empty, do not crash, keep the damaged copy.
+let damagedDir = scratch.appendingPathComponent("damaged", isDirectory: true)
+try? FileManager.default.createDirectory(at: damagedDir, withIntermediateDirectories: true)
+let damagedURL = damagedDir.appendingPathComponent("library.json")
+try? Data("{ this is not json".utf8).write(to: damagedURL)
+let damagedStorage = TripStorage(fileURL: damagedURL)
+let recovered = damagedStorage.load()
+checkEqual(recovered.count, 0, "corrupt file loads as empty without crashing")
+let leftovers = (try? FileManager.default.contentsOfDirectory(atPath: damagedDir.path)) ?? []
+check(leftovers.contains { $0.contains("damaged") }, "corrupt file is quarantined, not deleted")
+check(!leftovers.contains("library.json"), "corrupt file moved out of the way")
+
+// Unknown codes in a file are dropped rather than displayed.
+let legacyDir = scratch.appendingPathComponent("legacy", isDirectory: true)
+try? FileManager.default.createDirectory(at: legacyDir, withIntermediateDirectories: true)
+let legacyURL = legacyDir.appendingPathComponent("library.json")
+let legacyJSON = """
+{"version":1,"trips":[{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","name":"Legacy","startedOn":"2026-03-04T05:06:07Z","plates":["TX","ZZ","ca"]}]}
+"""
+try? Data(legacyJSON.utf8).write(to: legacyURL)
+let legacy = TripStorage(fileURL: legacyURL).load()
+checkEqual(legacy.count, 1, "hand-written legacy file loads")
+checkEqual(legacy.trips.first?.plates, ["TX", "CA"], "unknown code dropped on load, case normalised")
+
+// A file missing newer keys still loads (forward compatibility).
+let sparseDir = scratch.appendingPathComponent("sparse", isDirectory: true)
+try? FileManager.default.createDirectory(at: sparseDir, withIntermediateDirectories: true)
+let sparseURL = sparseDir.appendingPathComponent("library.json")
+try? Data(#"{"trips":[{"name":"No ID"}]}"#.utf8).write(to: sparseURL)
+let sparse = TripStorage(fileURL: sparseURL).load()
+checkEqual(sparse.count, 1, "file without version/id/dates still loads")
+checkEqual(sparse.trips.first?.plates, [], "missing plates defaults to empty")
+
+// Saving into a directory that does not exist yet must not fail.
+let deepURL = scratch
+    .appendingPathComponent("a/b/c", isDirectory: true)
+    .appendingPathComponent("library.json")
+do {
+    try TripStorage(fileURL: deepURL).save(toSave)
+    check(FileManager.default.fileExists(atPath: deepURL.path), "save creates missing directories")
+} catch {
+    check(false, "save into missing directories threw: \(error)")
+}
+
+try? FileManager.default.removeItem(at: scratch)
+
+// MARK: - Summary
+
+print("\n\(checks - failures.count)/\(checks) checks passed")
+if failures.isEmpty {
+    print("OK — model layer verified")
+    exit(0)
+} else {
+    print("FAILED \(failures.count) check(s):")
+    for failure in failures { print("  - \(failure)") }
+    exit(1)
+}
