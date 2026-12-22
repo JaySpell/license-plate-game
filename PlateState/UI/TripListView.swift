@@ -26,7 +26,7 @@ struct TripListView: View {
                 Section { footer }
             }
             .listStyle(.insetGrouped)
-            .navigationTitle("Plate Trip")
+            .navigationTitle("Plate State")
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button {

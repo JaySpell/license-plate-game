@@ -12,7 +12,7 @@ import Foundation
 struct TripStorage {
 
     /// Full path of the state file, e.g.
-    /// <Application Support>/PlateTrip/library.json
+    /// <Application Support>/PlateState/library.json
     let fileURL: URL
     private let fileManager: FileManager
 
@@ -21,6 +21,13 @@ struct TripStorage {
         self.fileManager = fileManager
     }
 
+    /// Folder the save file lives in, under Application Support.
+    static let folderName = "PlateState"
+
+    /// Folder used before the app was renamed from Plate Trip. Read once, so a
+    /// rename does not look like a wiped trip history.
+    static let legacyFolderName = "PlateTrip"
+
     /// The real location on device. Sandboxed apps get their own container, so
     /// this never touches another app's data and needs no permissions.
     static func defaultFileURL(fileManager: FileManager = .default) throws -> URL {
@@ -28,11 +35,41 @@ struct TripStorage {
                                           in: .userDomainMask,
                                           appropriateFor: nil,
                                           create: true)
-        let folder = support.appendingPathComponent("PlateTrip", isDirectory: true)
+        let folder = support.appendingPathComponent(folderName, isDirectory: true)
         if !fileManager.fileExists(atPath: folder.path) {
             try fileManager.createDirectory(at: folder, withIntermediateDirectories: true)
         }
+        migrateLegacySave(in: support, fileManager: fileManager)
         return folder.appendingPathComponent("library.json", isDirectory: false)
+    }
+
+    // MARK: - Rename migration
+
+    /// Earlier builds filed the save under "PlateTrip/". Move it into the new
+    /// folder once, and only when there is nothing there yet. Returns true when
+    /// a save was carried across.
+    @discardableResult
+    static func migrateLegacySave(in support: URL,
+                                 fileManager: FileManager = .default) -> Bool {
+        let legacyFolder = support.appendingPathComponent(legacyFolderName, isDirectory: true)
+        let legacyFile = legacyFolder.appendingPathComponent("library.json", isDirectory: false)
+        let folder = support.appendingPathComponent(folderName, isDirectory: true)
+        let target = folder.appendingPathComponent("library.json", isDirectory: false)
+
+        guard fileManager.fileExists(atPath: legacyFile.path),
+              !fileManager.fileExists(atPath: target.path) else { return false }
+
+        if !fileManager.fileExists(atPath: folder.path) {
+            try? fileManager.createDirectory(at: folder, withIntermediateDirectories: true)
+        }
+        guard (try? fileManager.moveItem(at: legacyFile, to: target)) != nil else { return false }
+        // Only tidy the old folder away if it is now empty (a quarantined
+        // damaged copy may still live there and is worth keeping).
+        if let leftovers = try? fileManager.contentsOfDirectory(atPath: legacyFolder.path),
+           leftovers.isEmpty {
+            try? fileManager.removeItem(at: legacyFolder)
+        }
+        return true
     }
 
     var exists: Bool {
@@ -54,7 +91,7 @@ struct TripStorage {
         }
         do {
             let data = try Data(contentsOf: fileURL)
-            let library = try JSONDecoder.plateTrip.decode(TripLibrary.self, from: data)
+            let library = try JSONDecoder.plateState.decode(TripLibrary.self, from: data)
             return library
         } catch {
             quarantineDamagedFile()
@@ -78,13 +115,13 @@ struct TripStorage {
         if !fileManager.fileExists(atPath: directory.path) {
             try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
         }
-        let data = try JSONEncoder.plateTrip.encode(library)
+        let data = try JSONEncoder.plateState.encode(library)
         try data.write(to: fileURL, options: [.atomic])
     }
 }
 
 extension JSONEncoder {
-    static var plateTrip: JSONEncoder {
+    static var plateState: JSONEncoder {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
@@ -93,7 +130,7 @@ extension JSONEncoder {
 }
 
 extension JSONDecoder {
-    static var plateTrip: JSONDecoder {
+    static var plateState: JSONDecoder {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         return decoder

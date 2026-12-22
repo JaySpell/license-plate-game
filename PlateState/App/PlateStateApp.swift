@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct PlateTripApp: App {
+struct PlateStateApp: App {
     @StateObject private var store = GameStore()
 
     var body: some Scene {

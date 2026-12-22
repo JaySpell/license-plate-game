@@ -8,8 +8,8 @@ set -u
 
 cd "$(dirname "$0")" || exit 1
 
-MODEL_SOURCES=$(ls PlateTrip/Model/*.swift 2>/dev/null)
-UI_SOURCES=$(find PlateTrip/UI PlateTrip/App -name '*.swift' 2>/dev/null)
+MODEL_SOURCES=$(ls PlateState/Model/*.swift 2>/dev/null)
+UI_SOURCES=$(find PlateState/UI PlateState/App -name '*.swift' 2>/dev/null)
 mkdir -p build
 
 echo "== model: typecheck + run"

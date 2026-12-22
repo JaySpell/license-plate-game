@@ -1,6 +1,6 @@
 // Linux verification harness for the model layer.
 //
-// Not part of the iOS target: it lives outside PlateTrip/ so the Xcode
+// Not part of the iOS target: it lives outside PlateState/ so the Xcode
 // file-system-synchronized group never picks it up.
 //
 //   ./verify.sh            # compiles the model + this harness with swiftc and runs it
@@ -38,7 +38,7 @@ let base = Date(timeIntervalSince1970: 1_767_225_600) // 2026-01-01T00:00:00Z
 func date(_ offsetDays: Int) -> Date { base.addingTimeInterval(Double(offsetDays) * day) }
 
 let scratch = URL(fileURLWithPath: NSTemporaryDirectory())
-    .appendingPathComponent("platetrip-verify-\(UUID().uuidString)", isDirectory: true)
+    .appendingPathComponent("platstate-verify-\(UUID().uuidString)", isDirectory: true)
 
 // MARK: - Catalog
 
@@ -368,6 +368,48 @@ do {
 }
 
 try? FileManager.default.removeItem(at: scratch)
+
+// MARK: - Rename migration
+
+// The app was called Plate Trip before release. Its save lived in
+// Application Support/PlateTrip/; the rename must not look like a wipe.
+section("Rename migration")
+let supportDir = URL(fileURLWithPath: NSTemporaryDirectory())
+    .appendingPathComponent("platstate-rename-\(UUID().uuidString)", isDirectory: true)
+try? FileManager.default.createDirectory(at: supportDir, withIntermediateDirectories: true)
+
+checkEqual(TripStorage.folderName, "PlateState", "save folder is named for the new app")
+checkEqual(TripStorage.legacyFolderName, "PlateTrip", "legacy folder name is remembered")
+
+let legacyFolder = supportDir.appendingPathComponent(TripStorage.legacyFolderName, isDirectory: true)
+let legacyFile = legacyFolder.appendingPathComponent("library.json")
+try? FileManager.default.createDirectory(at: legacyFolder, withIntermediateDirectories: true)
+var legacyLibrary = TripLibrary()
+let oldTrip = legacyLibrary.addTrip(name: "Old Name", startedOn: date(4)).trip
+legacyLibrary.setPlate(code: "AK", seen: true, in: oldTrip.id)
+try? TripStorage(fileURL: legacyFile).save(legacyLibrary)
+
+check(TripStorage.migrateLegacySave(in: supportDir), "legacy save is carried across")
+let migratedFile = supportDir
+    .appendingPathComponent(TripStorage.folderName, isDirectory: true)
+    .appendingPathComponent("library.json")
+let migrated = TripStorage(fileURL: migratedFile).load()
+checkEqual(migrated.trips.first?.name, "Old Name", "migrated save keeps the trips")
+checkEqual(migrated.trips.first?.points, 5, "migrated save keeps the score")
+check(!FileManager.default.fileExists(atPath: legacyFolder.path), "emptied legacy folder is removed")
+check(!TripStorage.migrateLegacySave(in: supportDir), "migration is a no-op the second time")
+
+// A newer save already in place must win; a stale legacy file is left alone.
+try? FileManager.default.createDirectory(at: legacyFolder, withIntermediateDirectories: true)
+var staleLibrary = TripLibrary()
+staleLibrary.addTrip(name: "Stale", startedOn: date(5))
+try? TripStorage(fileURL: legacyFile).save(staleLibrary)
+check(!TripStorage.migrateLegacySave(in: supportDir), "existing save blocks the migration")
+checkEqual(TripStorage(fileURL: migratedFile).load().trips.first?.name, "Old Name",
+           "existing save is not overwritten")
+check(FileManager.default.fileExists(atPath: legacyFile.path), "stale legacy file is left for the user")
+
+try? FileManager.default.removeItem(at: supportDir)
 
 // MARK: - Summary
 

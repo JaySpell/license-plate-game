@@ -1,6 +1,6 @@
-# XcodeGen recovery path: if PlateTrip.xcodeproj ever fails to open,
-#   brew install xcodegen && xcodegen generate && open PlateTrip.xcodeproj
-name: PlateTrip
+# XcodeGen recovery path: if PlateState.xcodeproj ever fails to open,
+#   brew install xcodegen && xcodegen generate && open PlateState.xcodeproj
+name: PlateState
 options:
   bundleIdPrefix: com.local
   deploymentTarget:
@@ -8,22 +8,22 @@ options:
   createIntermediateGroups: true
   generateEmptyDirectories: true
 targets:
-  PlateTrip:
+  PlateState:
     type: application
     platform: iOS
     sources:
-      - path: PlateTrip
+      - path: PlateState
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
-        PRODUCT_BUNDLE_IDENTIFIER: com.local.platetrip
-        PRODUCT_NAME: PlateTrip
+        PRODUCT_BUNDLE_IDENTIFIER: com.local.platstate
+        PRODUCT_NAME: PlateState
         MARKETING_VERSION: "1.0"
         CURRENT_PROJECT_VERSION: "1"
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1"
         SUPPORTS_MACCATALYST: NO
-        INFOPLIST_KEY_CFBundleDisplayName: Plate Trip
+        INFOPLIST_KEY_CFBundleDisplayName: Plate State
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.games
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES

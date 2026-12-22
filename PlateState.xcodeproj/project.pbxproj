@@ -1,7 +1,7 @@
 // !$*UTF8*$!
 //
 // Hand-written project for Xcode 16+. Source membership comes from the
-// file-system-synchronized group at PlateTrip/, so there are no per-file
+// file-system-synchronized group at PlateState/, so there are no per-file
 // references to keep in sync — add a .swift file to the folder and it builds.
 // project.yml is the XcodeGen recovery path if this file ever fails to open.
 {
@@ -12,13 +12,13 @@
 	objects = {
 
 /* Begin PBXFileReference section */
-		4A0000000000000000000001 /* PlateTrip.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PlateTrip.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		4A0000000000000000000001 /* PlateState.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PlateState.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		4A0000000000000000000002 /* PlateTrip */ = {
+		4A0000000000000000000002 /* PlateState */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			path = PlateTrip;
+			path = PlateState;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -37,7 +37,7 @@
 		4A0000000000000000000006 = {
 			isa = PBXGroup;
 			children = (
-				4A0000000000000000000002 /* PlateTrip */,
+				4A0000000000000000000002 /* PlateState */,
 				4A0000000000000000000007 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -45,7 +45,7 @@
 		4A0000000000000000000007 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				4A0000000000000000000001 /* PlateTrip.app */,
+				4A0000000000000000000001 /* PlateState.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -53,7 +53,7 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		4A0000000000000000000008 /* PlateTrip */ = {
+		4A0000000000000000000008 /* PlateState */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 4A000000000000000000000D;
 			buildPhases = (
@@ -66,13 +66,13 @@
 			dependencies = (
 			);
 			fileSystemSynchronizedGroups = (
-				4A0000000000000000000002 /* PlateTrip */,
+				4A0000000000000000000002 /* PlateState */,
 			);
-			name = PlateTrip;
+			name = PlateState;
 			packageProductDependencies = (
 			);
-			productName = PlateTrip;
-			productReference = 4A0000000000000000000001 /* PlateTrip.app */;
+			productName = PlateState;
+			productReference = 4A0000000000000000000001 /* PlateState.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -104,7 +104,7 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				4A0000000000000000000008 /* PlateTrip */,
+				4A0000000000000000000008 /* PlateState */,
 			);
 		};
 /* End PBXProject section */
@@ -172,7 +172,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = "Plate Trip";
+				INFOPLIST_KEY_CFBundleDisplayName = "Plate State";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.games";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -182,7 +182,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.local.platetrip;
+				PRODUCT_BUNDLE_IDENTIFIER = com.local.platstate;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTS_MACCATALYST = NO;
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -199,7 +199,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = "Plate Trip";
+				INFOPLIST_KEY_CFBundleDisplayName = "Plate State";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.games";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -209,7 +209,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.local.platetrip;
+				PRODUCT_BUNDLE_IDENTIFIER = com.local.platstate;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTS_MACCATALYST = NO;
 				SWIFT_EMIT_LOC_STRINGS = YES;

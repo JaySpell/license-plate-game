@@ -30,7 +30,7 @@ final class GameStore: ObservableObject {
             // Practically unreachable inside an app container; still, never
             // crash on launch over a missing Application Support directory.
             let fallback = URL(fileURLWithPath: NSTemporaryDirectory())
-                .appendingPathComponent("platetrip-library.json")
+                .appendingPathComponent("platstate-library.json")
             resolved = TripStorage(fileURL: fallback)
         }
         self.storage = resolved
