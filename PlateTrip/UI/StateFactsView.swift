@@ -83,6 +83,18 @@ struct StateFactsContent: View {
                     .foregroundColor(.secondary)
             }
 
+            if let tier = plate.pointTier {
+                HStack(spacing: 5) {
+                    Image(systemName: "star.fill")
+                        .font(.system(size: 9))
+                    Text("\(isNewlySpotted ? "+" : "")\(plate.points) point\(plate.points == 1 ? "" : "s") · \(tier.title)")
+                        .font(.caption.weight(.semibold))
+                        .monospacedDigit()
+                }
+                .foregroundColor(.orange)
+                .accessibilityLabel("\(plate.name) is worth \(plate.points) point\(plate.points == 1 ? "" : "s"), \(tier.title)")
+            }
+
             if isNewlySpotted {
                 HStack(spacing: 6) {
                     Image(systemName: "checkmark.seal.fill")

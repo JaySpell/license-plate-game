@@ -21,6 +21,10 @@ struct Trip: Codable, Identifiable, Equatable, Hashable {
 
     var spottedCount: Int { plates.count }
 
+    /// Total points for the plates on this trip. Derived, never stored: the
+    /// values live in `PlatePoints`, so an old save file scores correctly too.
+    var points: Int { PlatePoints.total(for: plates) }
+
     var isComplete: Bool { plates.count >= PlateCatalog.totalCount }
 
     /// 0.0 ... 1.0, for progress rings and bars.

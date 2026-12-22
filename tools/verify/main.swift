@@ -71,12 +71,45 @@ checkEqual(northeast + midwest + south + west + 1, 51, "regions + DC cover the c
 
 checkEqual(PlateCatalog.sanitized(["tx", "ZZ", "CA", "tx"]), ["TX", "CA"], "sanitize drops unknown + upper-cases")
 
+// MARK: - Points
+
+section("Points")
+checkEqual(PlatePoints.unassigned(), [], "every catalog plate has a point value")
+check(PlateCatalog.plates.allSatisfy { (1...5).contains($0.points) },
+      "every plate is worth 1 to 5 points")
+checkEqual(PlatePoints.points(for: "AK"), 5, "Alaska is the top tier")
+checkEqual(PlatePoints.points(for: "HI"), 5, "Hawaii is the top tier")
+checkEqual(PlateCatalog.plates.map(\.points).max(), 5, "nothing is worth more than Alaska/Hawaii")
+check(PlateCatalog.plates.allSatisfy { $0.points <= PlatePoints.points(for: "HI") },
+      "no plate outranks Hawaii")
+check(PlatePoints.points(for: "AK") > PlatePoints.points(for: "CA"), "Alaska pays more than California")
+check(PlatePoints.points(for: "HI") > PlatePoints.points(for: "TX"), "Hawaii pays more than Texas")
+check(PlatePoints.points(for: "DC") > PlatePoints.points(for: "NY"), "DC pays more than New York")
+checkEqual(PlatePoints.points(for: "VT"), 4, "Vermont is tier four")
+checkEqual(PlatePoints.points(for: "WY"), 4, "Wyoming is tier four")
+for easy in ["CA", "TX", "FL", "NY", "PA", "OH", "IL"] {
+    checkEqual(PlatePoints.points(for: easy), 1, "\(easy) is an everyday plate")
+}
+checkEqual(PlatePoints.points(for: "tx"), 1, "points lookup is case-insensitive")
+checkEqual(PlatePoints.points(for: "ZZ"), 0, "unknown code is worth nothing")
+check(PlatePoints.tier(for: "HI") == .onceInATrip, "Hawaii sits in the last tier")
+check(PlatePoints.tier(for: "ZZ") == nil, "unknown code has no tier")
+
+let tierCounts = PlatePoints.Tier.allCases.map { PlatePoints.plates(in: $0).count }
+checkEqual(tierCounts, [24, 13, 9, 3, 2], "24/13/9/3/2 plates per tier")
+checkEqual(tierCounts.reduce(0, +), 51, "tiers cover all 51 plates")
+checkEqual(PlatePoints.maxPoints, 99, "a full set is 99 points")
+checkEqual(PlatePoints.total(for: ["AK", "HI"]), 10, "the two islands are 10 together")
+checkEqual(PlatePoints.total(for: ["TX", "ZZ"]), 1, "unknown codes add nothing")
+checkEqual(PlatePoints.total(for: []), 0, "no plates, no points")
+
 // MARK: - Trip
 
 section("Trip")
 var trip = Trip(name: "Test", startedOn: date(0), plates: ["TX", "ZZ", "ca"])
 checkEqual(trip.plates, ["TX", "CA"], "init filters unknown codes and normalises case")
 checkEqual(trip.spottedCount, 2, "spottedCount counts plates")
+checkEqual(trip.points, 2, "two everyday plates score two points")
 check(trip.hasSpotted("tx"), "hasSpotted is case-insensitive")
 check(!trip.isComplete, "2 of 51 is not complete")
 checkEqual(trip.percentText, "4%", "percent text rounds")
@@ -84,6 +117,7 @@ checkEqual(trip.percentText, "4%", "percent text rounds")
 trip.plates = Set(PlateCatalog.plates.map(\.code))
 check(trip.isComplete, "full set is complete")
 checkEqual(trip.completion, 1.0, "full set is 100%")
+checkEqual(trip.points, PlatePoints.maxPoints, "a full set scores max points")
 
 // MARK: - Library basics
 
@@ -111,8 +145,10 @@ checkEqual(library.trips.first?.name, "Jan 3 trip", "blank name falls back to a 
 let target = library.trips.first!.id
 checkEqual(library.toggle(code: "tx", in: target), true, "toggle spots a plate")
 checkEqual(library.trip(id: target)?.plates, ["TX"], "plate recorded upper-cased")
+checkEqual(library.trip(id: target)?.points, 1, "spotting a plate adds its points")
 checkEqual(library.toggle(code: "TX", in: target), false, "toggle again un-spots it")
 checkEqual(library.trip(id: target)?.plates, [], "plate removed on second toggle")
+checkEqual(library.trip(id: target)?.points, 0, "un-spotting takes the points back off")
 check(library.toggle(code: "ZZ", in: target) == nil, "unknown code does not toggle")
 check(library.toggle(code: "TX", in: UUID()) == nil, "unknown trip does not toggle")
 
@@ -178,6 +214,7 @@ stats.setPlate(code: "TX", seen: true, in: a.id)
 stats.setPlate(code: "CA", seen: true, in: a.id)
 stats.setPlate(code: "TX", seen: true, in: b.id)
 checkEqual(stats.allTimeCount, 2, "all-time count unions trips")
+checkEqual(stats.allTimePoints, 2, "all-time points count a repeat plate once")
 checkEqual(stats.allTimePlates, ["TX", "CA"], "all-time plates are the union")
 checkEqual(stats.bestTrip?.name, "A", "best trip is the one with most plates")
 checkEqual(stats.completedTripCount, 0, "no completed trips yet")
@@ -185,6 +222,7 @@ for code in PlateCatalog.plates.map(\.code) {
     stats.setPlate(code: code, seen: true, in: b.id)
 }
 checkEqual(stats.completedTripCount, 1, "completed trip counted")
+checkEqual(stats.allTimePoints, PlatePoints.maxPoints, "all-time points reach the full 99")
 checkEqual(stats.allTimeCount, 51, "all-time reaches 51")
 
 // MARK: - State facts
@@ -270,6 +308,7 @@ let reloaded = storage2.load()
 checkEqual(reloaded.count, 1, "reload restores the trip count")
 checkEqual(reloaded.trips.first?.name, "Blue Ridge", "reload restores the name")
 checkEqual(reloaded.trips.first?.plates, ["NC", "VA"], "reload restores the plates")
+checkEqual(reloaded.trips.first?.points, 2, "points are recomputed on load, not stored")
 checkEqual(reloaded.trips.first?.startedOn, date(3), "dates survive ISO-8601 round-trip")
 checkEqual(reloaded, toSave, "library round-trips exactly")
 

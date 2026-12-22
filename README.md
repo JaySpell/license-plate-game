@@ -13,13 +13,19 @@ container on the phone.
   use the trip's ••• menu, to read the facts again without toggling.
 - **Ten trips maximum.** Starting an eleventh drops the oldest one, and the app
   says which trip it dropped instead of silently deleting it.
+- **Every plate pays points, 1 to 5, by how hard it is to find.** Hawaii and
+  Alaska are worth 5, DC, Wyoming and Vermont 4, and the big states you see on
+  any highway 1 — a full set is 99 points. Points come from the plates on the
+  trip, so un-spotting a plate takes its points back off; the all-time figure
+  counts each plate once however many trips it turns up on. The trip menu's
+  "How points work" screen lists every tier.
 - All-time tally is the union of every stored trip's plates.
 - A trip is "complete" when all 51 are spotted (green banner + haptic).
 - Delete a trip from the list by swiping; that is permanent (no undo).
 
 ## Size and storage
 
-- ~2,450 lines of Swift, zero third-party dependencies, no bundled data — the
+- ~2,700 lines of Swift, zero third-party dependencies, no bundled data — the
   51-plate list and the 51 fact sheets are compile-time constants. SwiftUI only,
   no networking code anywhere (no URLSession, no WebKit, no CloudKit, no
   analytics SDK).
@@ -63,11 +69,13 @@ PlateTrip/
   Model/PlateCatalog.swift  51 plates + Census regions
   Model/StateFacts.swift    51 fact sheets: motto, bird, capital, statehood,
                             presidents born there, factoids
+  Model/PlatePoints.swift   1–5 point value per plate, tiered by rarity
   Model/Trip.swift          one trip (id, name, date, Set of plate codes)
   Model/TripLibrary.swift   ordering, ten-trip cap, stats
   Model/TripStorage.swift   atomic JSON file, corrupt-file quarantine
   UI/StateFactsView.swift   the fact card (shown on check-off) + its rows
   UI/StateFactsIndexView.swift  browse/search all 51 fact sheets
+  UI/PointsLegendView.swift the tier table, from the trip menu
   UI/                       TripListView, TripDetailView, PlateTile,
                             NewTripSheet, Theme, Haptics
 tools/verify/main.swift   Linux test harness (not in the app target)
@@ -81,8 +89,10 @@ that folder is enough — no project file edit.
 
 Run `./verify.sh` (works on Linux with a Swift toolchain, no Xcode needed):
 
-- **Model layer: compiled and executed.** 634 checks covering the 51-plate
-  catalog, region totals, plate sanitising, new/backdated/evicted trips,
+- **Model layer: compiled and executed.** 669 checks covering the 51-plate
+  catalog, region totals, plate sanitising, the points table (every plate
+  scored, tier counts, 99 for a full set, HI/AK outranking everything), and
+  new/backdated/evicted trips,
   the ten-trip cap, stats, and JSON round-tripping — including a corrupt file,
   a hand-written legacy file, missing keys, and saving into a missing directory.
   The fact sheets are checked too: one per plate, codes matching the catalog,

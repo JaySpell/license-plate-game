@@ -127,6 +127,9 @@ struct TripLibrary: Codable, Equatable {
 
     var allTimeCount: Int { allTimePlates.count }
 
+    /// Points for every distinct plate ever spotted, scored once each.
+    var allTimePoints: Int { PlatePoints.total(for: allTimePlates) }
+
     var bestTrip: Trip? {
         trips.max(by: { $0.spottedCount < $1.spottedCount })
     }

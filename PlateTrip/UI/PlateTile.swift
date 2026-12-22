@@ -28,6 +28,20 @@ struct PlateTile: View {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .strokeBorder(plate.region.tint.opacity(isSpotted ? 0 : 0.30), lineWidth: 1)
             )
+            .overlay(alignment: .topLeading) {
+                Text("\(plate.points)")
+                    .font(.system(size: 9, weight: .bold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundColor(isSpotted ? .white.opacity(0.9) : plate.region.tint)
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 2)
+                    .background(
+                        Capsule().fill(isSpotted ? Color.white.opacity(0.18)
+                                                 : plate.region.tint.opacity(0.14))
+                    )
+                    .padding(4)
+                    .accessibilityHidden(true)
+            }
             .overlay(alignment: .topTrailing) {
                 if isSpotted {
                     Image(systemName: "checkmark.circle.fill")
@@ -41,7 +55,7 @@ struct PlateTile: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(plate.name), \(plate.code)")
+        .accessibilityLabel("\(plate.name), \(plate.code), worth \(plate.points) point\(plate.points == 1 ? "" : "s")")
         .accessibilityValue(isSpotted ? "Spotted" : "Not spotted")
         .accessibilityHint("Double-tap to toggle. Long-press for state facts.")
     }

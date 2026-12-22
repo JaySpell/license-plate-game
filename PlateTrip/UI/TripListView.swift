@@ -99,6 +99,15 @@ struct TripListView: View {
                     .font(.footnote)
                     .foregroundColor(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 4) {
+                    Image(systemName: "star.fill")
+                        .font(.system(size: 9))
+                        .foregroundColor(.orange)
+                    Text("\(store.allTimePoints) of \(PlatePoints.maxPoints) points")
+                        .monospacedDigit()
+                }
+                .font(.caption)
+                .foregroundColor(.secondary)
                 if let best = store.bestTrip, best.spottedCount > 0 {
                     Text("Best trip: \(best.name) · \(best.spottedCount)")
                         .font(.caption)
@@ -166,7 +175,7 @@ private struct TripRow: View {
                 Text(trip.name)
                     .font(.headline)
                     .lineLimit(1)
-                Text("\(trip.startedOn.formatted(date: .abbreviated, time: .omitted)) · \(trip.spottedCount) of \(PlateCatalog.totalCount) plates")
+                Text("\(trip.startedOn.formatted(date: .abbreviated, time: .omitted)) · \(trip.spottedCount) of \(PlateCatalog.totalCount) plates · \(trip.points) pts")
                     .font(.caption)
                     .foregroundColor(.secondary)
             }

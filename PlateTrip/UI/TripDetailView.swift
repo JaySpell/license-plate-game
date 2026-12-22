@@ -21,11 +21,13 @@ struct TripDetailView: View {
     enum FactsRoute: Identifiable {
         case plate(PlateCatalog.Plate, newlySpotted: Bool)
         case index
+        case scoring
 
         var id: String {
             switch self {
             case .plate(let plate, let newlySpotted): return "\(plate.code)-\(newlySpotted)"
             case .index: return "index"
+            case .scoring: return "scoring"
             }
         }
     }
@@ -58,6 +60,11 @@ struct TripDetailView: View {
                         factsRoute = .index
                     } label: {
                         Label("State facts", systemImage: "book")
+                    }
+                    Button {
+                        factsRoute = .scoring
+                    } label: {
+                        Label("How points work", systemImage: "star")
                     }
                     Divider()
                     Button(role: .destructive) {
@@ -107,6 +114,8 @@ struct TripDetailView: View {
                 StateFactsSheet(plate: plate, isNewlySpotted: newlySpotted)
             case .index:
                 StateFactsIndexView()
+            case .scoring:
+                PointsLegendSheet()
             }
         }
     }
@@ -158,6 +167,17 @@ struct TripDetailView: View {
                 Text("\(trip.spottedCount) of \(PlateCatalog.totalCount) plates")
                     .font(.subheadline.weight(.medium))
                     .monospacedDigit()
+                HStack(spacing: 4) {
+                    Image(systemName: "star.fill")
+                        .font(.system(size: 10))
+                        .foregroundColor(.orange)
+                    Text("\(trip.points) of \(PlatePoints.maxPoints) points")
+                        .font(.caption.weight(.semibold))
+                        .monospacedDigit()
+                        .foregroundColor(.secondary)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("\(trip.points) of \(PlatePoints.maxPoints) points")
             }
             Spacer(minLength: 0)
         }
@@ -211,7 +231,7 @@ struct TripDetailView: View {
     private var completionBanner: some View {
         HStack(spacing: 8) {
             Image(systemName: "checkmark.seal.fill")
-            Text("Full set — all \(PlateCatalog.totalCount) plates spotted")
+            Text("Full set — all \(PlateCatalog.totalCount) plates, \(PlatePoints.maxPoints) points")
                 .font(.subheadline.weight(.semibold))
         }
         .foregroundColor(.white)
